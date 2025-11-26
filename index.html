@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      background: #0d0d0d;
+      color: #ffffff;
+    }
+
+    #reader {
+      width: 320px;
+      height: 320px;
+      margin-top: 20px;
+      border: 2px solid #00ff9d;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    #result {
+      margin-top: 20px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #00ff9d;
+      text-align: center;
+    }
+
+    select, button {
+      padding: 10px;
+      margin-top: 10px;
+      width: 250px;
+      border-radius: 10px;
+      border: none;
+      font-size: 16px;
+      background: #1a1a1a;
+      color: #00ff9d;
+    }
+  </style>
+</head>
+<body>
+  <h2>QR Scanner</h2>
+
+  <select id="cameraSelect"></select>
+  <button id="permBtn">Request Camera Permission</button>
+  <button id="flashBtn">Toggle Flashlight</button>
+
+  <div id="reader"></div>
+  <div id="result">Waiting for scan...</div>
+
+  <script>
+    const cameraSelect = document.getElementById("cameraSelect");
+    const flashBtn = document.getElementById("flashBtn");
+    const permBtn = document.getElementById("permBtn");
+
+    const html5QrCode = new Html5Qrcode("reader");
+    let currentCameraId = null;
+    let flashOn = false;
+
+    // When QR is scanned
+    function onScanSuccess(decodedText) {
+      document.getElementById("result").innerText = "Scanned: " + decodedText;
+
+      try {
+        const url = new URL(decodedText);
+        window.open(url, "_blank");
+      } catch {}
+    }
+
+    function startCamera(cameraId) {
+      html5QrCode.start(cameraId, { fps: 10, qrbox: 250 }, onScanSuccess, () => {});
+    }
+
+    // Load cameras
+    Html5Qrcode.getCameras().then(cameras => {
+      if (!cameras.length) return alert("No cameras found");
+
+      cameras.forEach(cam => {
+        const opt = document.createElement("option");
+        opt.value = cam.id;
+        opt.textContent = cam.label || cam.id;
+        cameraSelect.appendChild(opt);
+      });
+
+      const backCam = cameras.find(c => c.label.toLowerCase().includes("back"));
+      currentCameraId = backCam ? backCam.id : cameras[0].id;
+      cameraSelect.value = currentCameraId;
+
+      startCamera(currentCameraId);
+    });
+
+    // Switch camera
+    cameraSelect.onchange = () => {
+      html5QrCode.stop().then(() => {
+        currentCameraId = cameraSelect.value;
+        startCamera(currentCameraId);
+      });
+    };
+
+    // Request permission
+    permBtn.onclick = async () => {
+      try {
+        await navigator.mediaDevices.getUserMedia({ video: true });
+        alert("Camera permission granted!");
+      } catch {
+        alert("Permission denied!");
+      }
+    };
+
+    // Toggle flashlight
+    flashBtn.onclick = async () => {
+      try {
+        flashOn = !flashOn;
+        await html5QrCode.applyVideoConstraints({ advanced: [{ torch: flashOn }] });
+      } catch {
+        alert("Flashlight not supported on this device.");
+      }
+    };
+  </script>
+</body>
+</html>
